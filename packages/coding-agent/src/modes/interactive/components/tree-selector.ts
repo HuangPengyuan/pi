@@ -576,7 +576,9 @@ class TreeList implements Component {
 				const msg = entry.message;
 				parts.push(msg.role);
 				if ("content" in msg && msg.content) {
-					parts.push(this.extractContent(msg.content));
+					parts.push(
+						msg.role === "toolResult" ? this.extractContent(msg.content) : this.extractFullContent(msg.content),
+					);
 				}
 				if (msg.role === "bashExecution") {
 					const bashMsg = msg as { command?: string };
@@ -589,7 +591,7 @@ class TreeList implements Component {
 				if (typeof entry.content === "string") {
 					parts.push(entry.content);
 				} else {
-					parts.push(this.extractContent(entry.content));
+					parts.push(this.extractFullContent(entry.content));
 				}
 				break;
 			}

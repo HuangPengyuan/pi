@@ -377,6 +377,62 @@ describe("TreeSelectorComponent", () => {
 		});
 	});
 
+	describe("search content", () => {
+		// #13727
+		test("searches full messages while limiting tool results to 200 characters", () => {
+			const longPrefix = "x".repeat(200);
+			const entries: SessionEntry[] = [
+				userMessage("user-1", null, `${longPrefix}user-tail`),
+				assistantMessage("asst-1", "user-1", `${longPrefix}assistant-tail`),
+				{
+					type: "custom_message",
+					id: "custom-1",
+					parentId: "asst-1",
+					timestamp: new Date().toISOString(),
+					customType: "example",
+					content: [{ type: "text", text: `${longPrefix}custom-tail` }],
+					display: true,
+				},
+				{
+					type: "message",
+					id: "tool-1",
+					parentId: "custom-1",
+					timestamp: new Date().toISOString(),
+					message: {
+						role: "toolResult",
+						toolCallId: "tc-1",
+						toolName: "read",
+						content: [{ type: "text", text: `tool-prefix ${longPrefix}tool-tail` }],
+						isError: false,
+						timestamp: Date.now(),
+					},
+				},
+			];
+			const selector = new TreeSelectorComponent(
+				buildTree(entries),
+				"tool-1",
+				24,
+				() => {},
+				() => {},
+			);
+			const list = selector.getTreeList();
+
+			for (const [query, id] of [
+				["user-tail", "user-1"],
+				["assistant-tail", "asst-1"],
+				["custom-tail", "custom-1"],
+				["tool-prefix", "tool-1"],
+			]) {
+				selector.handleInput(query);
+				expect(list.getSelectedNode()?.entry.id).toBe(id);
+				selector.handleInput("\x1b");
+			}
+
+			selector.handleInput("tool-tail");
+			expect(list.getSelectedNode()).toBeUndefined();
+		});
+	});
+
 	describe("copy", () => {
 		test("copies the full selected message with ctrl+x", () => {
 			const message = `${"long message ".repeat(30)}\nsecond line`;
